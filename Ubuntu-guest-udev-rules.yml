@@ -1,4 +1,5 @@
 # set udev rules and environment variables to prevent way;and from using a VF gpu and breaking GUI
+# https://share.google/aimode/i6rWDYO4xeLryCAo0
 ---
 - name: Configure Ubuntu Display & Rendering for Intel VF Passthrough
   hosts: localhost
