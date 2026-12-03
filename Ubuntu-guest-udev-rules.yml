@@ -1,0 +1,39 @@
+# set udev rules and environment variables to prevent way;and from using a VF gpu and breaking GUI
+---
+- name: Configure Ubuntu Display & Rendering for Intel VF Passthrough
+  hosts: localhost
+  connection: local
+  become: true
+
+  vars:
+    primary_igpu_pci_slot: "0000:00:01.0"
+    intel_vf_pci_slot: "0000:01:00.0"
+    udev_rule_path: "/etc/udev/rules.d/61-mutter-primary-gpu.rules"
+
+  tasks:
+    - name: Create Mutter udev rules to set iGPU as primary and ignore Intel VF
+      ansible.builtin.copy:
+        dest: "{{ udev_rule_path }}"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          SUBSYSTEM=="drm", ENV{DEVNAME}=="/dev/dri/card*", KERNELS=="{{ primary_igpu_pci_slot }}", TAG+="mutter-device-preferred-primary"
+          SUBSYSTEM=="drm", ENV{DEVNAME}=="/dev/dri/card*", KERNELS=="{{ intel_vf_pci_slot }}", TAG+="mutter-device-ignore"
+      notify: Reload udev rules
+
+    - name: Set rendering environment variables in /etc/environment
+      ansible.builtin.lineinfile:
+        path: /etc/environment
+        regexp: "^{{ item.key }}="
+        line: "{{ item.key }}={{ item.value }}"
+        state: present
+      loop:
+        - { key: "MESA_LOADER_DRIVER_OVERRIDE", value: "llvmpipe" }
+        - { key: "GSK_RENDERER", value: "cairo" }
+
+  handlers:
+    - name: Reload udev rules
+      ansible.builtin.command:
+        cmd: udevadm control --reload-rules && udevadm trigger --subsystem-match=drm
+      changed_when: true
